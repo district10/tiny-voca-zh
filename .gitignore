@@ -4,8 +4,12 @@ __pycache__/
 .venv/
 .DS_Store
 data/
-runs/
+runs/*
+!runs/zh/
+runs/zh/*
+!runs/zh/inference.pt
 *.pt
+!runs/zh/inference.pt
 *.onnx
 *.wav
 *.flac
