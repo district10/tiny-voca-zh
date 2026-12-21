@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "tiny-voca-zh"
-version = "0.2.0"
-description = "A 4.5M-parameter two-voice Mandarin text-to-speech model trained from scratch"
+version = "0.3.0"
+description = "A 4.5M-parameter two-voice Mandarin text-to-speech model with a local inference daemon"
 readme = "README.md"
 authors = [{ name = "xiaoliukuailiu" }]
 license = { text = "Apache-2.0" }
