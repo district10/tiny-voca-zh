@@ -26,7 +26,7 @@ std::vector<std::int64_t> parse_ids(const std::string& text) {
 void usage() {
     std::cerr << "Usage: tiny-voca-native --model MODEL --tokens IDS --output FILE [options]\n"
               << "  --stress IDS          comma-separated stress ids, default all zero\n"
-              << "  --voice INDEX         voice index, default 0\n"
+              << "  --voice INDEX|NAME    voice index or model voice name, default 0\n"
               << "  --speed VALUE         default 1\n"
               << "  --pitch-shift VALUE   default 0\n"
               << "  --pitch-range VALUE   default 1\n"
@@ -41,6 +41,19 @@ std::string argument(int& index, int argc, char** argv, const std::string& flag)
     return argv[++index];
 }
 
+int voice_index(const std::string& value, const tiny_voca::EngineInfo& info) {
+    try {
+        std::size_t used = 0;
+        const int index = std::stoi(value, &used);
+        if (used == value.size()) return index;
+    } catch (...) {
+    }
+    for (std::size_t index = 0; index < info.voices.size(); ++index) {
+        if (info.voices[index] == value) return static_cast<int>(index);
+    }
+    throw std::invalid_argument("unknown voice: " + value);
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -50,7 +63,7 @@ int main(int argc, char** argv) {
         std::string tokens_text;
         std::string stress_text;
         std::string output;
-        int voice = 0;
+        std::string voice_text = "0";
         int threads = 0;
         float speed = 1.0f;
         float pitch_shift = 0.0f;
@@ -64,7 +77,7 @@ int main(int argc, char** argv) {
             else if (flag == "--tokens") tokens_text = argument(index, argc, argv, flag);
             else if (flag == "--stress") stress_text = argument(index, argc, argv, flag);
             else if (flag == "--output") output = argument(index, argc, argv, flag);
-            else if (flag == "--voice") voice = std::stoi(argument(index, argc, argv, flag));
+            else if (flag == "--voice") voice_text = argument(index, argc, argv, flag);
             else if (flag == "--speed") speed = std::stof(argument(index, argc, argv, flag));
             else if (flag == "--pitch-shift") pitch_shift = std::stof(argument(index, argc, argv, flag));
             else if (flag == "--pitch-range") pitch_range = std::stof(argument(index, argc, argv, flag));
@@ -94,7 +107,7 @@ int main(int argc, char** argv) {
         const auto tokens = parse_ids(tokens_text);
         const auto stress = stress_text.empty() ? std::vector<std::int64_t>{} : parse_ids(stress_text);
         tiny_voca::SynthesisOptions options;
-        options.voice = voice;
+        options.voice = voice_index(voice_text, model_info);
         options.speed = speed;
         options.pitch_shift = pitch_shift;
         options.pitch_range = pitch_range;

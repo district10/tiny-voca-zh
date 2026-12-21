@@ -46,8 +46,11 @@ around this native library.
 
 Each request and response is one UTF-8 JSON object per line. `ping`, `info`, and
 `close` mirror the Python daemon. A `speak` request has integer `tokens`, an
-optional integer `stress` array, and optional numeric `voice`, `speed`,
+optional integer `stress` array, and optional `voice`, `speed`,
 `pitch_shift`, `pitch_range`, and `seed` fields.
+
+`voice` may be a numeric index or a name from the model metadata, such as
+`ZH_F1` or `ZH_M1`.
 
 ```json
 {"id":1,"action":"speak","tokens":[1,23,104,27,65,6,2],"seed":7}

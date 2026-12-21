@@ -87,6 +87,22 @@ std::string json_id(const std::string& line) {
     return line.substr(first, last == std::string::npos ? std::string::npos : last - first);
 }
 
+int voice_index(const std::string& line, const tiny_voca::EngineInfo& info) {
+    const auto at = line.find("\"voice\"");
+    if (at == std::string::npos) return 0;
+    const auto colon = line.find(':', at);
+    if (colon == std::string::npos) return 0;
+    const auto first = line.find_first_not_of(" \t\r\n", colon + 1);
+    if (first != std::string::npos && line[first] == '"') {
+        const std::string name = json_string(line, "voice");
+        for (std::size_t index = 0; index < info.voices.size(); ++index) {
+            if (info.voices[index] == name) return static_cast<int>(index);
+        }
+        throw std::invalid_argument("unknown voice: " + name);
+    }
+    return std::stoi(json_number(line, "voice", "0"));
+}
+
 std::vector<std::int64_t> json_array(const std::string& line, const std::string& key) {
     const auto at = line.find("\"" + key + "\"");
     if (at == std::string::npos) return {};
@@ -226,7 +242,7 @@ private:
             if (tokens.empty()) throw std::invalid_argument("speak requires an integer tokens array");
             const auto stress = json_array(line, "stress");
             tiny_voca::SynthesisOptions options;
-            options.voice = std::stoi(json_number(line, "voice", "0"));
+            options.voice = voice_index(line, engine_.info());
             options.speed = std::stof(json_number(line, "speed", "1"));
             options.pitch_shift = std::stof(json_number(line, "pitch_shift", "0"));
             options.pitch_range = std::stof(json_number(line, "pitch_range", "1"));
