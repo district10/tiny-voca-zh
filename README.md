@@ -29,7 +29,7 @@ conda create -n tinyvoca python=3.11 -y
 conda activate tinyvoca
 pip install torch --index-url https://download.pytorch.org/whl/cu128   # RTX 50xx (Blackwell)
 pip install -r requirements/zh-train.txt
-pip install -e .
+pip install -e '.[zh]'
 ```
 
 Weights: `runs/zh/inference.pt` (18 MB) is checked out in the repo.
@@ -37,7 +37,7 @@ Weights: `runs/zh/inference.pt` (18 MB) is checked out in the repo.
 ## Usage
 
 ```bash
-python -m tiny_voca.infer \
+tiny-voca speak \
   --checkpoint runs/zh/inference.pt \
   --voice ZH_F1 \
   --text "你好，世界。这是中文语音合成。" \
@@ -52,7 +52,48 @@ python -m tiny_voca.infer \
 | `--pitch-range` | 1.0 | More or less pitch movement |
 
 Long text is fine; it is read one sentence at a time and the audio is joined.
-In Python, `tiny_voca.infer.speak_text` does the same.
+
+### Minimal Python integration
+
+`InferenceEngine` loads the checkpoint once and returns a detached NumPy
+`float32` waveform. A Mandarin checkpoint selects the Mandarin front end
+automatically.
+
+```python
+from tiny_voca import InferenceEngine
+
+engine = InferenceEngine("runs/zh/inference.pt")
+audio = engine.speak("你好，世界。", voice="ZH_F1")
+audio.write("hello.wav")
+# audio.audio is the NumPy array, audio.sample_rate is 24000.
+```
+
+### Persistent local daemon
+
+The daemon keeps the model in memory and speaks newline-delimited JSON over a
+Unix socket. One connection can carry many turns.
+
+```bash
+tiny-voca serve --checkpoint runs/zh/inference.pt --socket /tmp/tiny-voca.sock
+tiny-voca-client --socket /tmp/tiny-voca.sock --text "第一轮。" --output first.wav
+tiny-voca-client --socket /tmp/tiny-voca.sock --text "第二轮。" --output second.wav
+```
+
+For a Python caller, `tiny_voca.daemon.UnixClient` keeps the stream open. Its
+`speak()` method returns WAV bytes. The optional `session` field retains voice,
+speed, pitch, seed, and peak defaults between turns. It does not add linguistic
+conversation history because the acoustic model is stateless.
+
+```python
+from tiny_voca.daemon import UnixClient
+
+with UnixClient("/tmp/tiny-voca.sock") as client:
+    wav = client.speak("你好。", session="demo", voice="ZH_F1")
+    wav = client.speak("继续。", session="demo")
+```
+
+`tiny-voca-daemon` is an equivalent daemon entry point. `tiny-voca info` can
+inspect either a checkpoint or a running socket.
 
 ## ONNX
 

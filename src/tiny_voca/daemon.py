@@ -18,6 +18,7 @@ from pathlib import Path
 import socket
 import socketserver
 import threading
+import signal
 from typing import Any
 
 from .runtime import InferenceEngine
@@ -147,7 +148,7 @@ class _RequestHandler(socketserver.StreamRequestHandler):
             raw = self.rfile.readline(MAX_REQUEST_BYTES + 1)
             if not raw:
                 return
-            if len(raw) > MAX_REQUEST_BYTES and not raw.endswith(b"\n"):
+            if len(raw) > MAX_REQUEST_BYTES:
                 self._write({"id": None, "ok": False,
                              "error": {"type": "ValueError", "message": "request line is too large"}})
                 return
@@ -283,10 +284,23 @@ class UnixClient:
 def serve(engine: InferenceEngine, socket_path: str | os.PathLike[str]) -> None:
     """Run a daemon until interrupted, removing the socket on exit."""
     server = UnixDaemonServer(socket_path, InferenceDaemon(engine))
+    handlers = {}
+    if threading.current_thread() is threading.main_thread():
+        def stop(_signum: int, _frame: Any) -> None:
+            # ``shutdown`` waits for serve_forever's loop to observe the flag,
+            # so it must run outside the signal-handler thread.
+            threading.Thread(target=server.shutdown, name="tiny-voca-shutdown", daemon=True).start()
+
+        for name in ("SIGINT", "SIGTERM"):
+            signal_name = getattr(signal, name, None)
+            if signal_name is not None:
+                handlers[signal_name] = signal.getsignal(signal_name)
+                signal.signal(signal_name, stop)
     try:
         server.serve_forever()
     finally:
-        server.shutdown()
+        for signal_name, handler in handlers.items():
+            signal.signal(signal_name, handler)
         server.server_close()
 
 

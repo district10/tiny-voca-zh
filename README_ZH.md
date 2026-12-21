@@ -7,9 +7,56 @@
 - 无需外部语料：`data/make_zh_corpus.py` 生成 2 万句、约 22 小时的中文文本。
 - 语料由 Qwen3-TTS 合成，不涉及任何真人录音。
 
+## 1. 最小推理集成
+
+安装中文推理依赖后，`InferenceEngine` 会自动从 checkpoint 选择中文前端，
+并在进程内只加载一次模型。每次调用返回 `float32` NumPy 波形，也可以直接
+写成 WAV。
+
+```bash
+pip install -e '.[zh]'
+tiny-voca info --checkpoint runs/zh/inference.pt
+tiny-voca speak --checkpoint runs/zh/inference.pt \
+  --voice ZH_F1 --text "你好，世界。" --output hello.wav
+```
+
+```python
+from tiny_voca import InferenceEngine
+
+engine = InferenceEngine("runs/zh/inference.pt")
+result = engine.speak("你好，世界。", voice="ZH_F1")
+result.write("hello.wav")
+# result.audio 是一维 NumPy float32，result.sample_rate 是 24000。
+```
+
+需要快速进行多轮推理时，启动 Unix socket daemon。模型只在 daemon 启动时
+加载一次，同一连接可以发送多行请求。
+
+```bash
+tiny-voca serve --checkpoint runs/zh/inference.pt --socket /tmp/tiny-voca.sock
+tiny-voca-client --socket /tmp/tiny-voca.sock --text "第一轮。" --output first.wav
+tiny-voca-client --socket /tmp/tiny-voca.sock --text "第二轮。" --output second.wav
+```
+
+Python 集成可以保持连接，`UnixClient.speak()` 返回 WAV 字节。给请求加上同一
+个 `session` 后，音色、速度、音高、随机种子和峰值设置会沿用到下一轮。模型本身
+不保存语言上下文，因此 session 不会拼接或理解前一轮文字。
+
+```python
+from tiny_voca.daemon import UnixClient
+
+with UnixClient("/tmp/tiny-voca.sock") as client:
+    first = client.speak("你好。", session="demo", voice="ZH_F1")
+    second = client.speak("继续。", session="demo")
+```
+
+底层协议是一行 JSON 请求对应一行 JSON 响应。`action` 可以是 `speak`、`info`、
+`ping` 或 `close`，`speak` 成功响应里的 `audio` 是 base64 编码的 IEEE-float WAV。
+`tiny-voca-daemon` 是 `tiny-voca serve` 的独立入口。
+
 ---
 
-## 1. 在 5090 上跑之前必须知道的四件事
+## 2. 在 5090 上跑之前必须知道的四件事
 
 **⓪ Windows 原生可以直接跑。** 用 `run_all.ps1`，对齐默认走内置的**字符级 CTC 对齐器**（`--aligner ctc`，纯 PyTorch），不需要 MFA，也不需要 WSL 或 Docker。原来的 `fcntl` 文件锁已换成跨平台实现（Windows 用 `msvcrt.locking`）。
 
@@ -26,7 +73,7 @@ pip install torch --index-url https://download.pytorch.org/whl/cu128   # torch >
 
 ---
 
-## 2. 本次训练快照（2026-11-17/18，双 RTX 5090）
+## 3. 本次训练快照（2026-11-17/18，双 RTX 5090）
 
 ### 数据
 
@@ -77,7 +124,7 @@ CPU 推理 >10× 实时（0.44 s 合成 5.9 s 音频）。
 
 ---
 
-## 3. 目录
+## 4. 目录
 
 ```
 tiny-voca/
@@ -99,12 +146,13 @@ tiny-voca/
     ├── mfa_align.py              # TextGrid → 声学帧时长
     ├── zh_annotate.py            # 中文标注入口
     ├── train.py / model.py / losses.py   # 未改动
-    └── infer.py / evaluate.py    # 已适配中文
+    ├── runtime.py / daemon.py / cli.py  # 可复用推理、Unix socket、CLI
+    └── infer.py / evaluate.py    # 底层推理与评测
 ```
 
 ---
 
-## 4. 环境
+## 5. 环境
 
 ### A. 合成（GPU）
 
@@ -144,7 +192,7 @@ pip install -e .
 
 ---
 
-## 5. 跑起来
+## 6. 跑起来
 
 ### Windows（PowerShell，原生）
 
@@ -231,12 +279,12 @@ python -m tiny_voca.train --train annotations/train.jsonl --validation annotatio
   --output runs/zh --config config/zh.json --steps 104000 --gan-start 8000 --gan-ratio 0.7 --teacher-final 0
 
 python -m tiny_voca.evaluate --checkpoint runs/zh/inference.pt --annotations annotations --output eval/zh --tag zh
-python -m tiny_voca.infer --checkpoint runs/zh/inference.pt --voice ZH_F1 --text "你好，世界。" --output hello.wav
+tiny-voca speak --checkpoint runs/zh/inference.pt --voice ZH_F1 --text "你好，世界。" --output hello.wav
 ```
 
 ---
 
-## 6. 各阶段产物与耗时（双卡 5090）
+## 7. 各阶段产物与耗时（双卡 5090）
 
 | 阶段 | 产物 | 估计耗时 | 占用 |
 |---|---|---|---|
@@ -251,7 +299,7 @@ MFA 是 CPU 密集的，`--jobs` 按物理核数给；它和 GPU 训练可以并
 
 ---
 
-## 7. 质量检查点
+## 8. 质量检查点
 
 合成后建议先跑质检，丢掉读错的片段：
 
@@ -265,7 +313,7 @@ python scripts/make_zh_dataset.py --output data/zh-corpus --stage screen --cer-t
 
 ---
 
-## 8. 已知限制
+## 9. 已知限制
 
 - **声调编码**：调值并入韵母 token（`a1`…`a5`），不单独预测。这是刻意的——声调是词汇信息，文本给定即可。
 - **变调只在标点内生效**：三声连读按整句扫描，跨词时可能过度变调。要更准需接分词（jieba）把作用域限制在词内。
@@ -278,6 +326,6 @@ python scripts/make_zh_dataset.py --output data/zh-corpus --stage screen --cer-t
 
 ---
 
-## 9. 许可
+## 10. 许可
 
 代码与权重沿用 Apache-2.0。语料由 Qwen3-TTS 合成（Apache-2.0），不包含真人录音。

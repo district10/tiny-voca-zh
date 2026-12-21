@@ -101,7 +101,7 @@ python -m tiny_voca.train --train annotations/train.jsonl \
     --steps 104000 --gan-start 8000 --gan-ratio 0.7 --teacher-final 0
 
 # 7) 推理
-python -m tiny_voca.infer --checkpoint runs/zh/inference.pt --voice ZH_F1 \
+tiny-voca speak --checkpoint runs/zh/inference.pt --voice ZH_F1 \
     --text "你好，这是一个很小的中文语音模型。" --output hello.wav
 ```
 

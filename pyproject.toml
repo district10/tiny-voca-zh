@@ -27,7 +27,10 @@ tiny-voca-annotate = "tiny_voca.annotate:main"
 tiny-voca-zh-annotate = "tiny_voca.zh_annotate:main"
 tiny-voca-train = "tiny_voca.train:main"
 tiny-voca-evaluate = "tiny_voca.evaluate:main"
-tiny-voca-speak = "tiny_voca.infer:main"
+tiny-voca-speak = "tiny_voca.cli:legacy_speak_main"
+tiny-voca = "tiny_voca.cli:main"
+tiny-voca-client = "tiny_voca.cli:client_main"
+tiny-voca-daemon = "tiny_voca.daemon:main"
 tiny-voca-inspect = "tiny_voca.inspect:main"
 
 [tool.setuptools.packages.find]
