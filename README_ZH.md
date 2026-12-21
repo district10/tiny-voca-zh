@@ -50,8 +50,7 @@ with UnixClient("/tmp/tiny-voca.sock") as client:
     second = client.speak("继续。", session="demo")
 ```
 
-底层协议是一行 JSON 请求对应一行 JSON 响应。`action` 可以是 `speak`、`info`、
-`ping` 或 `close`，`speak` 成功响应里的 `audio` 是 base64 编码的 IEEE-float WAV。
+底层协议是一行 JSON 请求对应一行 JSON 响应。`action` 可以是 `speak`、`set`、`info`、`ping` 或 `close`，`speak` 成功响应里的 `audio` 是 base64 编码的 IEEE-float WAV。
 `tiny-voca-daemon` 是 `tiny-voca serve` 的独立入口。
 
 ---

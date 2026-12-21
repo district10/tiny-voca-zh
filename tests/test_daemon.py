@@ -17,11 +17,15 @@ class FakeEngine:
     sample_rate = 24000
     max_tokens = 512
 
+    def __init__(self):
+        self.calls = []
+
     def info(self):
         return {"voices": list(self.voices), "sample_rate": self.sample_rate,
                 "max_tokens": self.max_tokens, "checkpoint": "fake.pt"}
 
     def speak(self, text, **options):
+        self.calls.append((text, options))
         if text == "fail":
             raise ValueError("synthetic failure")
         return AudioResult(np.array([len(text), -len(text)], dtype=np.float32), self.sample_rate, (text,))
@@ -36,6 +40,8 @@ class DaemonTests(unittest.TestCase):
         self.assertEqual(second["phonemes"], ["two"])
         self.assertEqual(daemon.sessions["a"].voice, "ZH_M1")
         self.assertEqual(daemon.sessions["a"].speed, 1.2)
+        self.assertEqual(daemon.engine.calls[1][1]["voice"], "ZH_M1")
+        self.assertEqual(daemon.engine.calls[1][1]["speed"], 1.2)
         self.assertEqual(base64.b64decode(first["audio"])[:4], b"RIFF")
 
     def test_dispatch_returns_structured_errors(self):

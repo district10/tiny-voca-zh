@@ -60,9 +60,14 @@ class InferenceDaemon:
             if action == "info":
                 return self._ok(request_id, **self.engine.info(), protocol=PROTOCOL_VERSION)
             if action == "set":
-                session = self._session(request)
-                self._update_session(session, request)
-                return self._ok(request_id, session=request.get("session"), options=self._options(session))
+                session_id = self._session_id(request)
+                if session_id is None:
+                    raise ValueError("set requires a session")
+                with self._sessions_lock:
+                    session = self.sessions.setdefault(session_id, _Session())
+                    self._update_session(session, request)
+                    options = self._options(session)
+                return self._ok(request_id, session=session_id, options=options)
             if action == "speak":
                 return self._speak(request, request_id)
             if action == "close":
@@ -75,12 +80,13 @@ class InferenceDaemon:
         text = request.get("text")
         if not isinstance(text, str):
             raise ValueError("speak requires a string field named 'text'")
-        session_id = request.get("session")
-        session = self._session(request)
+        session_id = self._session_id(request)
         # Explicit options become the defaults for the next turn of this
         # session. Without a session, the request remains completely stateless.
-        self._update_session(session, request)
-        options = self._options(session)
+        with self._sessions_lock:
+            session = self.sessions.setdefault(session_id, _Session()) if session_id is not None else _Session()
+            self._update_session(session, request)
+            options = self._options(session)
         with self._synthesis_lock:
             result = self.engine.speak(text, **options)
         return self._ok(
@@ -94,14 +100,14 @@ class InferenceDaemon:
             phonemes=list(result.phonemes),
         )
 
-    def _session(self, request: dict[str, Any]) -> _Session:
+    @staticmethod
+    def _session_id(request: dict[str, Any]) -> str | None:
         session_id = request.get("session")
         if session_id is None:
-            return _Session()
+            return None
         if not isinstance(session_id, str) or not session_id or len(session_id) > 256:
             raise ValueError("session must be a non-empty string of at most 256 characters")
-        with self._sessions_lock:
-            return self.sessions.setdefault(session_id, _Session())
+        return session_id
 
     @staticmethod
     def _update_session(session: _Session, request: dict[str, Any]) -> None:

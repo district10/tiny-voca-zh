@@ -71,6 +71,18 @@ class RuntimeTests(unittest.TestCase):
             self.assertEqual(result.phonemes, ("<bos> ni3 hao3 <eos>",))
             self.assertEqual(speak.call_args.kwargs["peak"], 0.99)
 
+    def test_frontend_is_selected_before_loading(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "checkpoint.pt"
+            torch.save({"frontend": {"language": "en"}}, path)
+            model = _Model()
+            infer = __import__("tiny_voca.infer", fromlist=["infer"])
+            with patch("tiny_voca.runtime.checkpoint_language", return_value="en"), \
+                    patch.object(infer, "load_model", return_value=model), \
+                    patch.object(infer, "set_frontend") as select:
+                InferenceEngine(path, frontend="espeak")
+            select.assert_called_once_with("espeak")
+
 
 if __name__ == "__main__":
     unittest.main()

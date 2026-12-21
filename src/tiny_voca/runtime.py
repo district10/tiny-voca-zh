@@ -13,6 +13,7 @@ from dataclasses import dataclass
 import os
 from pathlib import Path
 import struct
+import sys
 from typing import Any
 
 import numpy as np
@@ -34,14 +35,22 @@ def checkpoint_language(path: str | os.PathLike[str]) -> str:
     return "zh" if identity.get("language") in {"zh", "cmn", "mandarin"} else "en"
 
 
-def _select_language(path: Path, frontend: str | None) -> None:
+def _select_language(path: Path, frontend: str | None) -> str | None:
     """Select a front end before importing modules that freeze its inventory."""
     if frontend is not None:
-        language = "zh" if frontend in {"pinyin", "zh", "zh-cn", "cmn", "mandarin"} else "en"
-        variable = "TINY_VOCA_LANG"
-        os.environ.setdefault(variable, language)
-        return
-    os.environ.setdefault("TINY_VOCA_LANG", checkpoint_language(path))
+        if frontend in {"pinyin", "zh", "zh-cn", "cmn", "mandarin"}:
+            language, canonical = "zh", "pinyin"
+        elif frontend in {"espeak", "own"}:
+            language, canonical = "en", frontend
+        else:
+            raise ValueError("frontend must be pinyin, espeak, or own")
+    else:
+        language, canonical = checkpoint_language(path), None
+    loaded = sys.modules.get("tiny_voca.text")
+    if loaded is not None and getattr(loaded, "LANGUAGE", language) != language:
+        raise RuntimeError("the text front end was already imported for another language; start a fresh process")
+    os.environ.setdefault("TINY_VOCA_LANG", language)
+    return canonical
 
 
 def _float_wav(samples: np.ndarray, sample_rate: int) -> bytes:
@@ -114,7 +123,7 @@ class InferenceEngine:
         path = Path(checkpoint)
         if not path.is_file():
             raise FileNotFoundError(path)
-        _select_language(path, frontend)
+        frontend = _select_language(path, frontend)
         # Import only after the language environment is selected. Importing
         # tiny_voca.config freezes the symbol inventory for this process.
         from . import infer
