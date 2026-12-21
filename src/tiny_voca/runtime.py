@@ -49,7 +49,10 @@ def _select_language(path: Path, frontend: str | None) -> str | None:
     loaded = sys.modules.get("tiny_voca.text")
     if loaded is not None and getattr(loaded, "LANGUAGE", language) != language:
         raise RuntimeError("the text front end was already imported for another language; start a fresh process")
-    os.environ.setdefault("TINY_VOCA_LANG", language)
+    if frontend is not None:
+        os.environ["TINY_VOCA_LANG"] = language
+    else:
+        os.environ.setdefault("TINY_VOCA_LANG", language)
     return canonical
 
 

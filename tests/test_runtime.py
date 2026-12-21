@@ -83,6 +83,5 @@ class RuntimeTests(unittest.TestCase):
                 InferenceEngine(path, frontend="espeak")
             select.assert_called_once_with("espeak")
 
-
 if __name__ == "__main__":
     unittest.main()
