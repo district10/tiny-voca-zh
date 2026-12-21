@@ -10,8 +10,9 @@ from .text import (DEFAULT_SPEAKERS, FRONTEND_VARIABLE, FRONTENDS, LANGUAGE, Not
 
 # The loudest sample of the audio that ``speak_text`` and the command return.
 PEAK = 0.99
-# Said when no sentence of a text could be read. The browser demo says the same.
-LANGUAGE_ONLY = "tiny-voca only reads the language it was trained on"
+# Said when no sentence of a text could be read. Keep this concrete for both
+# front ends so a CLI caller can act on the message without inspecting config.
+LANGUAGE_ONLY = "tiny-voca only reads Chinese for now" if LANGUAGE == "zh" else "tiny-voca only reads English for now"
 _SPACE = re.compile("[\\s" + chr(0xFEFF) + "]+")    # JavaScript's \s, which the demo uses, takes U+FEFF too
 _SENTENCE_END = re.compile(r"""(?:(?<=[.!?…])|(?<=[.!?…]["')\]]))\s+(?=["'(\[]?[A-Z0-9])""")
 # Mandarin is written without spaces, so a sentence ends right after its mark.
