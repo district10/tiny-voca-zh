@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <cerrno>
 #include <cmath>
+#include <cstdio>
 #include <cstring>
 #include <fstream>
 #include <iomanip>
@@ -66,6 +67,22 @@ std::string json_number(const std::string& line, const std::string& key, const s
     if (colon == std::string::npos) return fallback;
     const auto first = line.find_first_not_of(" \t\r\n", colon + 1);
     if (first == std::string::npos) return fallback;
+    const auto last = line.find_first_of(",}", first);
+    return line.substr(first, last == std::string::npos ? std::string::npos : last - first);
+}
+
+std::string json_id(const std::string& line) {
+    const auto at = line.find("\"id\"");
+    if (at == std::string::npos) return "null";
+    const auto colon = line.find(':', at);
+    if (colon == std::string::npos) return "null";
+    const auto first = line.find_first_not_of(" \t\r\n", colon + 1);
+    if (first == std::string::npos) return "null";
+    if (line[first] == '"') {
+        const auto last = line.find('"', first + 1);
+        if (last == std::string::npos) return "null";
+        return line.substr(first, last - first + 1);
+    }
     const auto last = line.find_first_of(",}", first);
     return line.substr(first, last == std::string::npos ? std::string::npos : last - first);
 }
@@ -192,9 +209,11 @@ private:
     }
 
     std::string dispatch(const std::string& line) {
-        const std::string id = json_number(line, "id", "null");
+        const std::string id = json_id(line);
         try {
-            const std::string action = json_string(line, "action").empty() ? "speak" : json_string(line, "action");
+            std::string action = json_string(line, "action");
+            if (action.empty()) action = json_string(line, "type");
+            if (action.empty()) action = "speak";
             if (action == "ping") return "{\"id\":" + id + ",\"ok\":true,\"protocol\":1}";
             if (action == "info") {
                 const auto& info = engine_.info();

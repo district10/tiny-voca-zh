@@ -2,6 +2,7 @@
 #include "tiny_voca_c.h"
 
 #include <cassert>
+#include <cstdio>
 #include <cstdint>
 #include <fstream>
 #include <string>
@@ -21,6 +22,7 @@ int main() {
     assert(std::string(header, 4) == "RIFF");
     assert(std::string(header + 8, 4) == "WAVE");
     assert(sizeof(tv_audio) > 0);
+    std::remove(path.c_str());
     return 0;
 }
 

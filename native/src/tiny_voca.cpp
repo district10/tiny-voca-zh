@@ -7,6 +7,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <fstream>
+#include <iterator>
 #include <limits>
 #include <memory>
 #include <random>
@@ -202,27 +203,38 @@ struct Engine::Impl {
         info.model = model_path;
         info.runtime = library.path();
 
-        check_status(api, api->CreateEnv(ORT_LOGGING_LEVEL_WARNING, "tiny-voca", &env), "CreateEnv");
-        check_status(api, api->CreateSessionOptions(&session_options), "CreateSessionOptions");
-        if (threads > 0) check_status(api, api->SetIntraOpNumThreads(session_options, threads), "SetIntraOpNumThreads");
-        check_status(api, api->SetSessionGraphOptimizationLevel(session_options, ORT_ENABLE_ALL), "SetSessionGraphOptimizationLevel");
+        try {
+            check_status(api, api->CreateEnv(ORT_LOGGING_LEVEL_WARNING, "tiny-voca", &env), "CreateEnv");
+            check_status(api, api->CreateSessionOptions(&session_options), "CreateSessionOptions");
+            if (threads > 0) check_status(api, api->SetIntraOpNumThreads(session_options, threads), "SetIntraOpNumThreads");
+            check_status(api, api->SetSessionGraphOptimizationLevel(session_options, ORT_ENABLE_ALL), "SetSessionGraphOptimizationLevel");
 #ifdef _WIN32
-        std::wstring wide_model(model_path.begin(), model_path.end());
-        const ORTCHAR_T* model_name = wide_model.c_str();
+            std::wstring wide_model(model_path.begin(), model_path.end());
+            const ORTCHAR_T* model_name = wide_model.c_str();
 #else
-        const ORTCHAR_T* model_name = model_path.c_str();
+            const ORTCHAR_T* model_name = model_path.c_str();
 #endif
-        check_status(api, api->CreateSession(env, model_name, session_options, &session), "CreateSession");
-        check_status(api, api->CreateCpuMemoryInfo(OrtArenaAllocator, OrtMemTypeDefault, &memory_info), "CreateCpuMemoryInfo");
+            check_status(api, api->CreateSession(env, model_name, session_options, &session), "CreateSession");
+            check_status(api, api->CreateCpuMemoryInfo(OrtArenaAllocator, OrtMemTypeDefault, &memory_info), "CreateCpuMemoryInfo");
+        } catch (...) {
+            release();
+            throw;
+        }
     }
 
-    ~Impl() {
+    void release() noexcept {
         if (!api) return;
         if (memory_info) api->ReleaseMemoryInfo(memory_info);
+        memory_info = nullptr;
         if (session) api->ReleaseSession(session);
+        session = nullptr;
         if (session_options) api->ReleaseSessionOptions(session_options);
+        session_options = nullptr;
         if (env) api->ReleaseEnv(env);
+        env = nullptr;
     }
+
+    ~Impl() { release(); }
 
     DynamicLibrary library;
     std::string model;

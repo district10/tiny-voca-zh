@@ -94,8 +94,14 @@ extern "C" int tv_audio_write_wav(const tv_audio* audio, const char* path, char*
         if (!audio || !path) throw std::invalid_argument("audio and path are required");
         tiny_voca::AudioResult result;
         result.sample_rate = audio->sample_rate;
-        result.samples.assign(audio->samples, audio->samples + audio->sample_count);
-        result.durations.assign(audio->durations, audio->durations + audio->duration_count);
+        if (audio->sample_count) {
+            if (!audio->samples) throw std::invalid_argument("audio samples are null");
+            result.samples.assign(audio->samples, audio->samples + audio->sample_count);
+        }
+        if (audio->duration_count) {
+            if (!audio->durations) throw std::invalid_argument("audio durations are null");
+            result.durations.assign(audio->durations, audio->durations + audio->duration_count);
+        }
         tiny_voca::write_wav_f32(path, result);
         return 0;
     } catch (const std::exception& exception) {

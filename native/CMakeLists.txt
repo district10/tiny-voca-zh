@@ -13,6 +13,9 @@ target_include_directories(tiny_voca_core
     PRIVATE ${TINY_VOCA_NATIVE_DIR}/third_party
 )
 set_target_properties(tiny_voca_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
+if (CMAKE_DL_LIBS)
+    target_link_libraries(tiny_voca_core PRIVATE ${CMAKE_DL_LIBS})
+endif()
 if (MSVC)
     target_compile_options(tiny_voca_core PRIVATE /W4)
 else()
