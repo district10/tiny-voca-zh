@@ -59,8 +59,8 @@ C++ Unix socket daemon 也使用同一个已加载的核心，可在一个连接
 ```
 
 默认会从 `TINY_VOCA_ONNXRUNTIME` 读取动态库路径，也可以给 CLI 和 daemon 传入
-`--runtime`。如果只想使用中文文本前端，下面的 Python 接口仍然可用，它是
-围绕同一模型的兼容层。
+`--runtime`。下面保留的 Python 接口是文本前端兼容层，它直接加载 `.pt`
+checkpoint，不会自动调用 native 核心。
 
 安装中文推理依赖后，`InferenceEngine` 会自动从 checkpoint 选择中文前端，
 并在进程内只加载一次模型。每次调用返回 `float32` NumPy 波形，也可以直接

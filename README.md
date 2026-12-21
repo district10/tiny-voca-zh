@@ -80,8 +80,9 @@ API is in `native/include/tiny_voca.hpp`, with a C ABI in
 ### Minimal Python integration
 
 `InferenceEngine` loads the checkpoint once and returns a detached NumPy
-`float32` waveform. A Mandarin checkpoint selects the Mandarin front end
-automatically.
+`float32` waveform. This compatibility layer loads the PyTorch checkpoint and
+selects the Mandarin front end automatically. It is separate from the native
+ONNX Runtime core above.
 
 ```python
 from tiny_voca import InferenceEngine

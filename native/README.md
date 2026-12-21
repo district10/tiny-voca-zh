@@ -38,6 +38,10 @@ The native layer intentionally accepts phoneme token IDs. Text normalization and
 Mandarin pinyin conversion stay outside the core, so an embedding application
 can provide its own frontend without linking Python.
 
+The repository's older `tiny_voca.InferenceEngine` remains available for text
+input and PyTorch checkpoints. It is a compatibility layer, not a wrapper
+around this native library.
+
 ## Native daemon protocol
 
 Each request and response is one UTF-8 JSON object per line. `ping`, `info`, and
