@@ -1,0 +1,17 @@
+[build-system]
+requires = ["scikit-build-core>=0.8", "nanobind>=2.0"]
+build-backend = "scikit_build_core.build"
+
+[project]
+name = "tiny-voca-native"
+version = "0.1.0"
+description = "C++17 ONNX Runtime core and optional nanobind bindings for tiny-voca"
+requires-python = ">=3.9"
+
+[tool.scikit-build]
+cmake.source-dir = "."
+wheel.packages = ["python/tiny_voca_native"]
+
+[tool.scikit-build.cmake.define]
+TINY_VOCA_BUILD_PYTHON = "ON"
+

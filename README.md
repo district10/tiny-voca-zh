@@ -53,6 +53,30 @@ tiny-voca speak \
 
 Long text is fine; it is read one sentence at a time and the audio is joined.
 
+### C++17 core
+
+The inference core is an independently compilable C++17 library. It does not
+need Python, PyTorch, or ONNX Runtime headers at build time. ONNX Runtime is
+loaded dynamically when the process starts.
+
+```bash
+cmake -S . -B build-native -DCMAKE_BUILD_TYPE=Release
+cmake --build build-native -j
+export TINY_VOCA_ONNXRUNTIME=/path/to/libonnxruntime.so  # .dylib on macOS
+./build-native/native/tiny-voca-native \
+  --model runs/zh/inference.onnx \
+  --tokens "1,23,104,27,65,6,2" --output hello.wav
+```
+
+The native CLI consumes phoneme token IDs. This keeps the core free of a text
+frontend and lets an embedding application provide its own frontend. The C++
+API is in `native/include/tiny_voca.hpp`, with a C ABI in
+`native/include/tiny_voca_c.h`. An optional nanobind package is built with
+`python -m pip install ./native`.
+
+`tiny-voca-native-daemon` keeps one model loaded behind a Unix socket. Its JSONL
+`speak` requests contain a `tokens` array and return base64 encoded WAV data.
+
 ### Minimal Python integration
 
 `InferenceEngine` loads the checkpoint once and returns a detached NumPy

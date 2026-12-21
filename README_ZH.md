@@ -9,6 +9,59 @@
 
 ## 1. 最小推理集成
 
+### C++ 核心（推荐用于嵌入）
+
+推理核心现在是独立的 C++17 库，编译时不需要 Python、PyTorch 或 ONNX
+Runtime 的开发包。运行时动态加载 ONNX Runtime 共享库，因此应用可以自己决定
+如何分发它。仓库里的 `runs/zh/inference.onnx` 是带外部噪声输入的模型，旁边的
+`inference.json` 保存采样率和输入限制。
+
+```bash
+cmake -S . -B build-native -DCMAKE_BUILD_TYPE=Release
+cmake --build build-native -j
+export TINY_VOCA_ONNXRUNTIME=/path/to/libonnxruntime.dylib  # Linux 用 .so
+
+./build-native/native/tiny-voca-native \
+  --model runs/zh/inference.onnx \
+  --tokens "1,23,104,27,65,6,2" \
+  --stress "0,0,0,0,0,0,0" \
+  --output hello.wav
+```
+
+原生 CLI 接收已经前端化的 token id。这样 C++ 核心没有拼音、PyTorch 或 Python
+运行时依赖，宿主程序可以接入自己的文本前端。`native/include/tiny_voca.hpp`
+提供 C++ API，`native/include/tiny_voca_c.h` 提供不抛异常的 C ABI。
+
+需要从 Python 传入 token 或在 Python 项目中复用 C++ 核心时，可以安装可选的
+nanobind 包。它仍然调用同一个 C++ 库。
+
+```bash
+python -m pip install ./native
+```
+
+```python
+from tiny_voca_native import Engine, SynthesisOptions, write_wav
+
+engine = Engine("runs/zh/inference.onnx", "/path/to/libonnxruntime.dylib")
+options = SynthesisOptions()
+options.voice = 0
+samples, durations, sample_rate = engine.synthesize([1, 23, 104, 27, 65, 6, 2], [0] * 7, options)
+write_wav("hello.wav", samples, sample_rate)
+```
+
+C++ Unix socket daemon 也使用同一个已加载的核心，可在一个连接上发送多轮 JSONL
+请求。请求的 `speak` 字段是 `tokens` 数组，响应中的 `audio` 是 base64 WAV。
+
+```bash
+./build-native/native/tiny-voca-native-daemon \
+  --model runs/zh/inference.onnx \
+  --socket /tmp/tiny-voca-native.sock
+```
+
+默认会从 `TINY_VOCA_ONNXRUNTIME` 读取动态库路径，也可以给 CLI 和 daemon 传入
+`--runtime`。如果只想使用中文文本前端，下面的 Python 接口仍然可用，它是
+围绕同一模型的兼容层。
+
 安装中文推理依赖后，`InferenceEngine` 会自动从 checkpoint 选择中文前端，
 并在进程内只加载一次模型。每次调用返回 `float32` NumPy 波形，也可以直接
 写成 WAV。

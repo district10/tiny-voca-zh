@@ -11,6 +11,8 @@ runs/zh/*
 *.pt
 !runs/zh/inference.pt
 *.onnx
+!runs/zh/inference.onnx
+!runs/zh/inference.json
 *.wav
 *.flac
 .env
