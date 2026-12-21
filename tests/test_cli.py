@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 import numpy as np
 
-from tiny_voca.cli import main
+from tiny_voca.cli import client_main, main
 from tiny_voca.runtime import AudioResult
 
 
@@ -59,6 +59,12 @@ class CliTests(unittest.TestCase):
     def test_info_can_use_socket(self):
         with patch("tiny_voca.daemon.UnixClient", _Client):
             self.assertEqual(main(["info", "--socket", "model.sock"]), 0)
+
+    def test_client_entrypoint_accepts_socket_option(self):
+        with tempfile.TemporaryDirectory() as directory, patch("tiny_voca.daemon.UnixClient", _Client):
+            output = Path(directory) / "audio.wav"
+            self.assertEqual(client_main(["--socket", "model.sock", "--text", "你好", "--output", str(output)]), 0)
+            self.assertEqual(output.read_bytes()[:4], b"RIFF")
 
 
 if __name__ == "__main__":

@@ -136,11 +136,11 @@ def main(argv: list[str] | None = None) -> int:
 
 
 def client_main(argv: list[str] | None = None) -> int:
-    """Convenience entry point whose arguments are implicitly ``speak --socket``."""
+    """Convenience entry point whose arguments are implicitly ``speak``."""
     values = list(sys.argv[1:] if argv is None else argv)
     if values in (["--help"], ["-h"]):
         return main(["speak", "--help"])
-    return main(["speak", "--socket", *values])
+    return main(["speak", *values])
 
 
 def legacy_speak_main() -> int:
